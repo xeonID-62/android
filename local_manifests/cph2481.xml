@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!--
+    Local manifest untuk OPPO Reno8 T 4G (CPH2481 / MediaTek MT6789 / Helio G99).
+
+    PENTING:
+    Per 2026-12-29 belum ada device tree LineageOS resmi maupun publik untuk
+    CPH2481 di GitHub. Template ini sengaja dikomentari agar `repo sync` tetap
+    bisa jalan dengan manifest LineageOS murni.
+
+    Setelah kamu punya repo device/kernel/vendor (mis. di akun GitHub-mu),
+    hapus tanda komentar pada blok di bawah dan sesuaikan nama repo,
+    path, serta revisinya. Workflow akan menyalin file ini ke
+    .repo/local_manifests/ sebelum `repo sync`.
+
+    Contoh struktur repo yang dibutuhkan:
+      - device/oppo/CPH2481          (device tree, wajib punya lineage_CPH2481.mk / AndroidProducts.mk)
+      - device/oppo/mt6789-common    (common tree MT6789, jika dipakai)
+      - kernel/oppo/mt6789           (kernel source)
+      - vendor/oppo/CPH2481          (proprietary blobs)
+  -->
+
+  <remote name="xeon" fetch="https://github.com/xeonID-62" />
+
+  <!--
+  <project path="device/oppo/CPH2481"
+           name="android_device_oppo_CPH2481"
+           remote="xeon"
+           revision="lineage-22.2" />
+
+  <project path="device/oppo/mt6789-common"
+           name="android_device_oppo_mt6789-common"
+           remote="xeon"
+           revision="lineage-22.2" />
+
+  <project path="kernel/oppo/mt6789"
+           name="android_kernel_oppo_mt6789"
+           remote="xeon"
+           revision="lineage-22.2" />
+
+  <project path="vendor/oppo/CPH2481"
+           name="proprietary_vendor_oppo_CPH2481"
+           remote="xeon"
+           revision="lineage-22.2" />
+  -->
+</manifest>

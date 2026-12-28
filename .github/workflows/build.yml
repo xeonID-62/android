@@ -1,0 +1,139 @@
+name: Build LineageOS 22.2 (CPH2481)
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "Device codename"
+        required: true
+        default: "CPH2481"
+        type: string
+      build_type:
+        description: "Build variant"
+        required: true
+        default: "userdebug"
+        type: choice
+        options:
+          - userdebug
+          - user
+          - eng
+  push:
+    branches:
+      - lineage-22.2
+    paths-ignore:
+      - "**.md"
+      - "**.mkdn"
+      - "**.txt"
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  LINEAGE_BRANCH: lineage-22.2
+  DEVICE: ${{ inputs.device || 'CPH2481' }}
+  BUILD_TYPE: ${{ inputs.build_type || 'userdebug' }}
+  USE_CCACHE: "1"
+  CCACHE_EXEC: /usr/bin/ccache
+
+jobs:
+  build:
+    name: Build ${{ inputs.device || 'CPH2481' }} (${{ inputs.build_type || 'userdebug' }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout manifest repo (workflow + local manifests)
+        uses: actions/checkout@v4
+        with:
+          path: meta
+          fetch-depth: 1
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl erofs-utils flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick kmod protobuf-compiler python3-protobuf \
+            lib32readline-dev lib32z1-dev libdw-dev libelf-dev libgnutls28-dev lz4 \
+            libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
+            squashfs-tools xsltproc xxd yasm zip zlib1g-dev python-is-python3
+          sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
+          sudo chmod a+x /usr/local/bin/repo
+          git lfs install --skip-repo
+          repo --version
+
+      - name: Configure ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ env.LINEAGE_BRANCH }}-${{ env.DEVICE }}
+          max-size: 2G
+
+      - name: Configure git
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git config --global color.ui false
+
+      - name: repo init
+        run: |
+          mkdir -p android
+          cd android
+          repo init \
+            -u https://github.com/LineageOS/android.git \
+            -b "${LINEAGE_BRANCH}" \
+            --git-lfs --no-clone-bundle --depth=1
+          mkdir -p .repo/local_manifests
+          if compgen -G "${GITHUB_WORKSPACE}/meta/local_manifests/*.xml" > /dev/null; then
+            cp "${GITHUB_WORKSPACE}/meta/local_manifests/"*.xml .repo/local_manifests/
+          fi
+          echo "Local manifests:"
+          ls -la .repo/local_manifests
+
+      - name: repo sync
+        working-directory: ${{ github.workspace }}/android
+        run: |
+          repo sync -c \
+            -j"$(nproc --all)" \
+            --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
+
+      - name: Verify device tree
+        working-directory: ${{ github.workspace }}/android
+        run: |
+          if [ ! -d "device/oppo/${DEVICE}" ]; then
+            echo "::error::Device tree device/oppo/${DEVICE} tidak ditemukan."
+            echo "Lengkapi local_manifests/cph2481.xml dengan repo device/kernel/vendor lalu push ulang."
+            exit 1
+          fi
+
+      - name: Build (lunch + m bacon)
+        working-directory: ${{ github.workspace }}/android
+        run: |
+          source build/envsetup.sh
+          lunch "lineage_${DEVICE}-${BUILD_TYPE}"
+          m bacon -j"$(nproc --all)"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lineage-22.2-${{ env.DEVICE }}-${{ env.BUILD_TYPE }}
+          path: |
+            android/out/target/product/*/lineage-*.zip
+            android/out/target/product/*/lineage-*.img
+            android/out/target/product/*/boot.img
+          if-no-files-found: warn
+          retention-days: 14
