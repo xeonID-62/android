@@ -120,11 +120,11 @@ jobs:
             exit 1
           fi
 
-      - name: Build (lunch + m bacon)
+      - name: Build (breakfast + m bacon)
         working-directory: ${{ github.workspace }}/android
         run: |
           source build/envsetup.sh
-          lunch "lineage_${DEVICE}-${BUILD_TYPE}"
+          breakfast "${DEVICE}" "${BUILD_TYPE}"
           m bacon -j"$(nproc --all)"
 
       - name: Upload artifacts
