@@ -63,6 +63,15 @@ jobs:
           docker-images: true
           swap-storage: false
 
+      - name: Add swap (helps avoid OOM during build)
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=none
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -107,8 +116,9 @@ jobs:
       - name: repo sync
         working-directory: ${{ github.workspace }}/android
         run: |
+          echo "CPUs: $(nproc) (all: $(nproc --all))"
           repo sync -c \
-            -j"$(nproc --all)" \
+            -j4 \
             --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
 
       - name: Verify device tree
@@ -123,9 +133,12 @@ jobs:
       - name: Build (breakfast + m bacon)
         working-directory: ${{ github.workspace }}/android
         run: |
+          echo "== resources before build =="
+          df -h /
+          free -h
           source build/envsetup.sh
           breakfast "${DEVICE}" "${BUILD_TYPE}"
-          m bacon -j"$(nproc --all)"
+          m bacon -j2
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
